@@ -118,8 +118,14 @@ def inject_css(t: dict) -> None:
             color: {t['text']} !important;
         }}
         .block-container {{
-            padding-top: 1.0rem !important;
+            padding-top: 3.1rem !important;
             max-width: 1260px !important;
+        }}
+        code {{
+            background: {t['table_head']} !important;
+            color: {t['text']} !important;
+            padding: 2px 6px !important;
+            border-radius: 6px !important;
         }}
         header[data-testid="stHeader"] {{ background: transparent !important; }}
         h1, h2, h3, h4, h5, p, span, label, div {{ color: {t['text']}; }}
@@ -462,6 +468,7 @@ def main() -> None:
         for idx, row in samples_df.iterrows():
             with btn_cols[idx]:
                 short_title = str(row.get("case_title", row["account_id"])).split("（")[0]
+                short_title = short_title.replace("疑似被害異常流出戶", "疑似被害流出戶")
                 is_active = st.session_state["p2_case_idx"] == idx
                 if st.button(
                     f"{'▶ ' if is_active else ''}{short_title}",
@@ -549,7 +556,7 @@ def main() -> None:
                     y=norm_q["victim_outflow_risk"] * 100,
                     mode="markers",
                     name="正常盲測戶",
-                    marker=dict(size=5, color="rgba(100,116,139,0.28)"),
+                    marker=dict(size=5, color="rgba(148,163,184,0.48)" if t["is_dark"] else "rgba(100,116,139,0.28)"),
                 )
             )
             fig_q.add_trace(
@@ -614,7 +621,7 @@ def main() -> None:
                 )
             )
             fig_a.add_vline(x=0, line_color=t["text_muted"], line_width=1)
-            fig_a.update_xaxes(title="對人頭風險分的推升（紅）或降低（綠）百分點", range=[-max_abs * 1.32, max_abs * 1.32])
+            fig_a.update_xaxes(title="風險分推升（紅）/ 降低（綠）百分點", range=[-max_abs * 1.32, max_abs * 1.32])
             show_plotly(style_plotly(fig_a, t, height=390))
 
         # Live What-If Behavioral Counterfactual Stress Test
@@ -771,7 +778,7 @@ def main() -> None:
                     "5%校準 抓詐率": f"{at5['recall']*100:.2f}%",
                     "5%校準 實際誤鎖率": f"{at5['fpr']*100:.2f}%",
                     "5%校準 精準度": f"{at5['precision']*100:.2f}%",
-                    "紅燈(1%校準) 精準度/誤鎖": f"{at1['precision']*100:.1f}% / {at1['fpr']*100:.2f}%" if at1 else "—",
+                    "紅燈 精準/誤鎖": f"{at1['precision']*100:.1f}% / {at1['fpr']*100:.2f}%" if at1 else "—",
                 }
             )
         render_table(pd.DataFrame(m_rows))
@@ -805,7 +812,7 @@ def main() -> None:
                     cliponaxis=False,
                 )
             )
-            fig_imp.update_xaxes(title="Validation Permutation Importance (ROC-AUC 降幅)", range=[0, max_imp * 1.28])
+            fig_imp.update_xaxes(title="Permutation Importance (ROC-AUC 降幅)", range=[0, max_imp * 1.28])
             show_plotly(style_plotly(fig_imp, t, height=380))
 
     # ==================================================================
@@ -891,16 +898,16 @@ def main() -> None:
                     "一般戶誤鎖率": f"{g_aud['regular_accounts']['fpr']*100:.2f}%",
                     "高頻活絡戶誤鎖率": f"{g_aud['high_freq_accounts']['fpr']*100:.2f}%",
                     "防誤鎖均衡比": f"{g_aud['parity_ratio']:.4f}",
-                    "整體抓詐率 (Recall)": f"{g_aud['overall_recall']*100:.2f}%",
-                    "整體精準度 (Precision)": f"{g_aud['overall_precision']*100:.2f}%",
+                    "整體抓詐率": f"{g_aud['overall_recall']*100:.2f}%",
+                    "整體精準度": f"{g_aud['overall_precision']*100:.2f}%",
                 },
                 {
                     "策略": "本系統行為分群校準（Group-Aligned）",
                     "一般戶誤鎖率": f"{f_aud['regular_accounts']['fpr']*100:.2f}%",
                     "高頻活絡戶誤鎖率": f"{f_aud['high_freq_accounts']['fpr']*100:.2f}%",
                     "防誤鎖均衡比": f"{f_aud['parity_ratio']:.4f}",
-                    "整體抓詐率 (Recall)": f"{f_aud['overall_recall']*100:.2f}%",
-                    "整體精準度 (Precision)": f"{f_aud['overall_precision']*100:.2f}%",
+                    "整體抓詐率": f"{f_aud['overall_recall']*100:.2f}%",
+                    "整體精準度": f"{f_aud['overall_precision']*100:.2f}%",
                 },
             ]
         )

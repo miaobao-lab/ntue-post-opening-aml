@@ -19,7 +19,7 @@ jobs:
           import os
           from playwright.sync_api import sync_playwright
 
-          url = os.environ.get("APP_URL", "https://ntue-post-opening-aml.streamlit.app/")
+          url = os.environ.get("APP_URL", "https://ntue-post-opening-aml-nbadvb76vczjigdu8ys8gh.streamlit.app/")
           with sync_playwright() as p:
               browser = p.chromium.launch()
               page = browser.new_page()
