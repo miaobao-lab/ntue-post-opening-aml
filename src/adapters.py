@@ -148,35 +148,22 @@ def load_rbih_nfpc(
     labels_csv: str | Path | None = None,
     nrows: int | None = None,
 ) -> tuple[pd.DataFrame, pd.DataFrame | None]:
-    """Load India RBIH NFPC (`transactions.csv` + `train_labels.csv`) into universal schema."""
+    """Load India RBIH NFPC (CSV or Parquet directory/file + train_labels) into universal schema.
+
+    Supports official multi-part Parquet format (`part_*.parquet` + `train_labels.parquet`),
+    mapping `txn_type == 'D'` (Debit/Outflow) and `'C'` (Credit/Inflow) into `(from_acct, to_acct)`
+    and strictly enforcing `timestamp < mule_flag_date` when flag dates exist (zero post-freeze leakage).
+    """
     tx_path = Path(tx_csv)
-    if not tx_path.is_file():
-        raise FileNotFoundError(f"找不到 RBIH NFPC 交易檔：{tx_path}")
-
-    df = pd.read_csv(tx_path, nrows=nrows)
-    cols = {c.lower(): c for c in df.columns}
-    from_col = cols.get("from_account") or cols.get("account_id") or list(df.columns)[0]
-    to_col = cols.get("to_account") or cols.get("counterparty_id") or list(df.columns)[1]
-    ts_col = cols.get("transaction_timestamp") or cols.get("timestamp") or cols.get("date")
-    amt_col = cols.get("amount") or cols.get("transaction_amount")
-    ch_col = cols.get("channel") or cols.get("mode")
-
-    out = pd.DataFrame(
-        {
-            "from_acct": df[from_col].astype("string"),
-            "to_acct": df[to_col].astype("string"),
-            "timestamp": pd.to_datetime(df[ts_col], errors="coerce") if ts_col else pd.Timestamp("2025-01-01"),
-            "amount": pd.to_numeric(df[amt_col], errors="coerce").fillna(0.0).astype("float64")
-            if amt_col
-            else np.zeros(len(df), dtype="float64"),
-            "channel": df[ch_col].astype("string") if ch_col else pd.Series("UPI", index=df.index, dtype="string"),
-            "is_illicit": np.zeros(len(df), dtype="int8"),
-        }
-    )
+    if not tx_path.exists():
+        raise FileNotFoundError(f"找不到 RBIH NFPC 交易資料：{tx_path}")
 
     acct_labels = None
+    flag_dates: dict[str, pd.Timestamp] = {}
+    labeled_ids: set[str] | None = None
     if labels_csv is not None and Path(labels_csv).is_file():
-        ldf = pd.read_csv(labels_csv)
+        lp = Path(labels_csv)
+        ldf = pd.read_parquet(lp) if lp.suffix.lower() == ".parquet" else pd.read_csv(lp)
         lcols = {c.lower(): c for c in ldf.columns}
         aid = lcols.get("account_id") or list(ldf.columns)[0]
         lbl = lcols.get("is_mule") or list(ldf.columns)[-1]
@@ -186,6 +173,67 @@ def load_rbih_nfpc(
                 "is_mule": pd.to_numeric(ldf[lbl], errors="coerce").fillna(0).astype("int8"),
             }
         ).drop_duplicates("account_id")
+        labeled_ids = set(acct_labels["account_id"].tolist())
+        if "mule_flag_date" in lcols:
+            fd_series = pd.to_datetime(ldf[lcols["mule_flag_date"]], errors="coerce")
+            for a_val, dt_val in zip(ldf[aid].astype(str), fd_series):
+                if pd.notna(dt_val):
+                    flag_dates[a_val] = dt_val
+
+    if tx_path.is_dir():
+        parts = sorted(tx_path.glob("part_*.parquet"))
+        if not parts:
+            parts = sorted(tx_path.glob("*.parquet"))
+        dfs = []
+        for p in parts:
+            d = pd.read_parquet(p, columns=["account_id", "transaction_timestamp", "channel", "amount", "txn_type", "counterparty_id"])
+            if labeled_ids is not None:
+                d = d[d["account_id"].isin(labeled_ids)]
+            dfs.append(d)
+        df = pd.concat(dfs, ignore_index=True)
+    elif tx_path.suffix.lower() == ".parquet":
+        df = pd.read_parquet(tx_path)
+    else:
+        df = pd.read_csv(tx_path, nrows=nrows)
+
+    cols = {c.lower(): c for c in df.columns}
+    ts_col = cols.get("transaction_timestamp") or cols.get("timestamp") or cols.get("date")
+    amt_col = cols.get("amount") or cols.get("transaction_amount")
+    ch_col = cols.get("channel") or cols.get("mode")
+
+    ts = pd.to_datetime(df[ts_col], errors="coerce") if ts_col else pd.Series(pd.Timestamp("2025-01-01"), index=df.index)
+
+    # Strictly filter out any post-flag transactions for labeled mule accounts (zero leakage)
+    if flag_dates and "account_id" in cols:
+        cutoffs = df[cols["account_id"]].astype(str).map(flag_dates)
+        keep_mask = cutoffs.isna() | (ts < cutoffs)
+        df = df[keep_mask].reset_index(drop=True)
+        ts = ts[keep_mask].reset_index(drop=True)
+
+    if "txn_type" in cols and "account_id" in cols and "counterparty_id" in cols:
+        is_debit = df[cols["txn_type"]].astype(str).str.upper() == "D"
+        acct_s = df[cols["account_id"]].astype("string")
+        cp_s = df[cols["counterparty_id"]].astype("string")
+        from_s = acct_s.where(is_debit, cp_s)
+        to_s = cp_s.where(is_debit, acct_s)
+    else:
+        from_col = cols.get("from_account") or cols.get("account_id") or list(df.columns)[0]
+        to_col = cols.get("to_account") or cols.get("counterparty_id") or list(df.columns)[1]
+        from_s = df[from_col].astype("string")
+        to_s = df[to_col].astype("string")
+
+    out = pd.DataFrame(
+        {
+            "from_acct": from_s,
+            "to_acct": to_s,
+            "timestamp": ts,
+            "amount": pd.to_numeric(df[amt_col], errors="coerce").fillna(0.0).abs().astype("float64")
+            if amt_col
+            else np.zeros(len(df), dtype="float64"),
+            "channel": df[ch_col].astype("string") if ch_col else pd.Series("UPI", index=df.index, dtype="string"),
+            "is_illicit": np.zeros(len(df), dtype="int8"),
+        }
+    )
 
     return out.dropna(subset=["timestamp"]).reset_index(drop=True), acct_labels
 

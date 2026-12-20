@@ -98,7 +98,9 @@ def extract_account_features(
 
     # Generic payment channel flags (works across IBM AML, E.SUN, RBIH)
     ch_low = df["channel"].astype("string").str.lower().fillna("")
-    df["is_elec"] = ch_low.isin(["ach", "upi", "transfer", "osko", "npp", "neft", "rtgs", "imps", "bank"]).astype("int8")
+    df["is_elec"] = ch_low.isin(
+        ["ach", "upi", "upc", "upd", "ipm", "ntd", "ftd", "rcd", "p2a", "transfer", "osko", "npp", "neft", "rtgs", "imps", "bank"]
+    ).astype("int8")
     df["is_cash"] = ch_low.str.contains("cash", regex=False, na=False).astype("int8")
     df["is_card"] = ch_low.str.contains("card", regex=False, na=False).astype("int8")
     df["is_crypto"] = ch_low.str.contains("bitcoin|crypto|btc|usdt", regex=True, na=False).astype("int8")

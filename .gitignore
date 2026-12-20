@@ -1,7 +1,5 @@
-# Raw large datasets (475MB+ CSVs must never be pushed to GitHub)
-data/raw/*.csv
-data/raw/*.zip
-data/raw/*.parquet
+# Raw large datasets (must never be pushed to GitHub)
+data/raw/
 
 # Local virtualenvs, caches & build outputs
 .venv/

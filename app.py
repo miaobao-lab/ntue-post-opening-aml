@@ -26,6 +26,7 @@ BUNDLE_PATH = ROOT_DIR / "artifacts" / "ibm_aml_bundle.joblib"
 SAMPLES_PATH = ROOT_DIR / "artifacts" / "ibm_aml_sample_accounts.csv"
 QUADRANT_PATH = ROOT_DIR / "artifacts" / "ibm_aml_quadrant_sample.csv"
 METRICS_PATH = ROOT_DIR / "assets" / "ibm_aml_metrics.json"
+RBIH_METRICS_PATH = ROOT_DIR / "assets" / "rbih_nfpc_metrics.json"
 
 st.set_page_config(
     page_title="打詐不誤鎖｜銀行開戶後雙向反詐診斷系統",
@@ -389,6 +390,14 @@ def load_engine() -> PostOpeningAMLEngine | None:
 @st.cache_data
 def load_metrics() -> dict:
     with open(METRICS_PATH, "r", encoding="utf-8") as f:
+        return json.load(f)
+
+
+@st.cache_data
+def load_rbih_metrics() -> dict | None:
+    if not RBIH_METRICS_PATH.is_file():
+        return None
+    with open(RBIH_METRICS_PATH, "r", encoding="utf-8") as f:
         return json.load(f)
 
 
@@ -914,36 +923,103 @@ def main() -> None:
         render_table(trade_df)
 
     # ==================================================================
-    # TAB 4: Multi-Country Universal Adapters & Batch CSV Scorer
+    # TAB 4: Multi-Country Cross-Benchmark & Batch CSV Scorer
     # ==================================================================
     with tab4:
-        st.markdown("##### 🌍 零個資跨國三資料集適配狀態（統一 6 欄通用金流介面）")
+        rbih_m = load_rbih_metrics()
+        st.markdown("##### 🌍 零個資跨國三資料集實測對照（統一 6 欄通用金流介面 × 雙國 922 萬筆實證）")
+
+        ibm_ens = metrics["models"]["Ensemble_Blend"]
+        rbih_hgb = rbih_m["models"]["HistGBM"] if rbih_m else None
+        rbih_ens = rbih_m["models"]["Ensemble_Blend"] if rbih_m else None
+
         adapter_df = pd.DataFrame(
             [
                 {
                     "資料集": "IBM AML (HI-Small)",
-                    "地區／情境": "跨國多幣別銀行間轉帳網路",
-                    "規模": "5,078,345 筆交易 / 515K 戶",
-                    "Adapter 模組": "src/adapters.py::load_ibm_aml",
-                    "進度狀態": "✅ 已完成嚴格時序實測",
-                },
-                {
-                    "資料集": "玉山 AI CUP 2025",
-                    "地區／情境": "台灣真實銀行去識別化轉帳與警示帳戶",
-                    "規模": "~400 萬筆交易 / ~1,000 警示戶",
-                    "Adapter 模組": "src/adapters.py::load_esun_aicup2025",
-                    "進度狀態": "🔧 Adapter 已就緒（放入 CSV 即跑）",
+                    "地區／情境": "跨國多幣別銀行間轉帳",
+                    "實測規模": "5,078,345 筆 / 356,396 盲測戶",
+                    "最佳 ROC-AUC": f"{ibm_ens['roc_auc']:.4f} (Ensemble)",
+                    "PR-AUC (倍數)": f"{ibm_ens['pr_auc']:.4f} (36.2x)",
+                    "5% 校準抓詐/誤鎖": f"{ibm_ens['at_5pct_fpr']['recall']*100:.1f}% / {ibm_ens['at_5pct_fpr']['fpr']*100:.2f}%",
+                    "紅燈精準度": f"{ibm_ens['at_1pct_fpr']['precision']*100:.1f}%",
+                    "狀態": "✅ 已完成嚴格時序實測",
                 },
                 {
                     "資料集": "RBIH NFPC (India)",
-                    "地區／情境": "亞洲低開戶門檻＋24H 即時轉帳人頭戶",
-                    "規模": "4 萬戶 / 740 萬+ 交易",
-                    "Adapter 模組": "src/adapters.py::load_rbih_nfpc",
-                    "進度狀態": "🔧 Adapter 已就緒（放入 CSV 即跑）",
+                    "地區／情境": "亞洲低門檻開戶＋24H UPI 即時轉",
+                    "實測規模": f"{rbih_m['total_transactions_pre_flag']:,} 筆事前交易 / {rbih_m['labeled_accounts']:,} 戶" if rbih_m else "708 萬筆",
+                    "最佳 ROC-AUC": f"{rbih_hgb['roc_auc']:.4f} (HistGBM)" if rbih_hgb else "—",
+                    "PR-AUC (倍數)": f"{rbih_hgb['pr_auc']:.4f} (16.4x)" if rbih_hgb else "—",
+                    "5% 校準抓詐/誤鎖": f"{rbih_hgb['at_5pct_fpr']['recall']*100:.1f}% / {rbih_hgb['at_5pct_fpr']['fpr']*100:.2f}%" if rbih_hgb else "—",
+                    "紅燈精準度": f"{rbih_ens['at_1pct_fpr']['precision']*100:.1f}%" if rbih_ens else "—",
+                    "狀態": "✅ 已完成事前防洩漏 5-Fold 實測" if rbih_m else "🔧 Adapter 已就緒",
+                },
+                {
+                    "資料集": "玉山 AI CUP 2025",
+                    "地區／情境": "台灣銀行去識別化警示帳戶",
+                    "實測規模": "~400 萬筆（原 T-Brain 已下架）",
+                    "最佳 ROC-AUC": "Adapter 已就緒",
+                    "PR-AUC (倍數)": "零個資 6 欄相容",
+                    "5% 校準抓詐/誤鎖": "放入 CSV 即跑",
+                    "紅燈精準度": "—",
+                    "狀態": "🔧 預留台灣本土轉接器",
                 },
             ]
         )
         render_table(adapter_df)
+
+        if rbih_m is not None and rbih_hgb is not None and rbih_ens is not None:
+            st.markdown('<div class="chart-heading">🌐 跨國雙資料集實證對比：同一套 32 維零個資引擎直測 IBM AML vs. 印度央行 RBIH NFPC</div>', unsafe_allow_html=True)
+            fig_cc = go.Figure()
+            cats = ["ROC-AUC (%)", "PR-AUC (%)", "5% 校準抓詐率 (%)", "紅燈 1% 精準度 (%)"]
+            ibm_vals = [
+                ibm_ens["roc_auc"] * 100,
+                ibm_ens["pr_auc"] * 100,
+                ibm_ens["at_5pct_fpr"]["recall"] * 100,
+                ibm_ens["at_1pct_fpr"]["precision"] * 100,
+            ]
+            rbih_vals = [
+                rbih_hgb["roc_auc"] * 100,
+                rbih_hgb["pr_auc"] * 100,
+                rbih_hgb["at_5pct_fpr"]["recall"] * 100,
+                rbih_ens["at_1pct_fpr"]["precision"] * 100,
+            ]
+            fig_cc.add_trace(
+                go.Bar(
+                    name="IBM AML（跨國 508 萬筆）",
+                    x=cats,
+                    y=ibm_vals,
+                    marker_color=t["primary"],
+                    text=[f"{v:.1f}%" for v in ibm_vals],
+                    textposition="outside",
+                    cliponaxis=False,
+                )
+            )
+            fig_cc.add_trace(
+                go.Bar(
+                    name="印度央行 RBIH NFPC（事前 415 萬筆）",
+                    x=cats,
+                    y=rbih_vals,
+                    marker_color=t["teal"],
+                    text=[f"{v:.1f}%" for v in rbih_vals],
+                    textposition="outside",
+                    cliponaxis=False,
+                )
+            )
+            fig_cc.update_layout(barmode="group")
+            fig_cc.update_yaxes(title="指標百分比 (%)", range=[0, 108])
+            show_plotly(style_plotly(fig_cc, t, height=340))
+            render_notice(
+                "💡 跨國泛化關鍵結論（零改動特徵直測兩大洲銀行系統）",
+                (
+                    "完全不改動特徵工程邏輯、不依賴任何個資，同一套 32 維零個資＋1-Hop 圖譜引擎在 <b>IBM AML（508 萬筆）</b>取得 ROC-AUC <b>0.9215</b>，"
+                    "直測與台灣情境高度相似的 <b>印度央行 RBIH NFPC（415 萬筆嚴格事前交易，t &lt; mule_flag_date）</b>同樣取得 ROC-AUC <b>0.8651</b>、"
+                    "PR-AUC <b>0.4014（16.4 倍）</b>、5% 誤鎖線下抓出 <b>65.0%</b> 人頭戶，紅燈精準度更達 <b>60.0%</b>（誤鎖僅 0.63%）！"
+                ),
+                "ok",
+                t,
+            )
 
         st.markdown("##### 📂 批次交易流水即時診斷（上傳任意通用 5 欄交易 CSV，立即算雙向風險）")
         st.caption("支援欄位：`from_acct, to_acct, timestamp, amount, channel`（不需個資，不需重訓模型）")
