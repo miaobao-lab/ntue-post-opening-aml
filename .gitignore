@@ -1,0 +1,12 @@
+# Raw large datasets (475MB+ CSVs must never be pushed to GitHub)
+data/raw/*.csv
+data/raw/*.zip
+data/raw/*.parquet
+
+# Local virtualenvs, caches & build outputs
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+dist/
+presentation/

@@ -1,0 +1,190 @@
+{
+  "source": "ibm_aml",
+  "total_transactions": 5078345,
+  "feature_count": 32,
+  "ensemble_hgb_weight": 0.35,
+  "high_freq_cutoff_tx_per_day": 4.3586,
+  "normal_km_median": 3.3364,
+  "splits": {
+    "train_accounts": 513030,
+    "train_mules": 3501,
+    "val_accounts": 228456,
+    "val_mules": 1192,
+    "test_accounts": 356396,
+    "test_mules": 2201,
+    "val_start": "2022-09-07 01:54:00",
+    "test_start": "2022-09-08 16:12:00"
+  },
+  "models": {
+    "Ensemble_Blend": {
+      "roc_auc": 0.9215,
+      "pr_auc": 0.2245,
+      "at_5pct_fpr": {
+        "threshold": 0.788636,
+        "recall": 0.5779,
+        "fpr": 0.0399,
+        "precision": 0.0827,
+        "f1": 0.1446,
+        "tp": 1272,
+        "fp": 14118,
+        "fn": 929,
+        "tn": 340077
+      },
+      "at_1pct_fpr": {
+        "threshold": 0.935809,
+        "recall": 0.3058,
+        "fpr": 0.0066,
+        "precision": 0.2226,
+        "f1": 0.2577,
+        "tp": 673,
+        "fp": 2350,
+        "fn": 1528,
+        "tn": 351845
+      }
+    },
+    "HistGBM": {
+      "roc_auc": 0.9059,
+      "pr_auc": 0.1934,
+      "at_5pct_fpr": {
+        "threshold": 0.82973,
+        "recall": 0.5329,
+        "fpr": 0.0368,
+        "precision": 0.0826,
+        "f1": 0.1431,
+        "tp": 1173,
+        "fp": 13022,
+        "fn": 1028,
+        "tn": 341173
+      },
+      "at_1pct_fpr": {
+        "threshold": 0.916151,
+        "recall": 0.2503,
+        "fpr": 0.0062,
+        "precision": 0.1999,
+        "f1": 0.2223,
+        "tp": 551,
+        "fp": 2205,
+        "fn": 1650,
+        "tn": 351990
+      }
+    },
+    "LogisticRegression_Baseline": {
+      "roc_auc": 0.9117,
+      "pr_auc": 0.1209,
+      "at_5pct_fpr": {
+        "threshold": 0.835231,
+        "recall": 0.5806,
+        "fpr": 0.0426,
+        "precision": 0.0781,
+        "f1": 0.1377,
+        "tp": 1278,
+        "fp": 15078,
+        "fn": 923,
+        "tn": 339117
+      }
+    }
+  },
+  "behavioral_false_freeze_audit": {
+    "global_single_threshold": {
+      "thr_regular": 0.788636,
+      "thr_high_freq": 0.788636,
+      "regular_accounts": {
+        "count": 292762,
+        "fpr": 0.0169,
+        "recall": 0.5126,
+        "precision": 0.1352,
+        "false_freezes": 4930
+      },
+      "high_freq_accounts": {
+        "count": 63634,
+        "fpr": 0.146,
+        "recall": 0.7188,
+        "precision": 0.0517,
+        "false_freezes": 9188
+      },
+      "parity_ratio": 0.1158,
+      "overall_recall": 0.5779,
+      "overall_fpr": 0.0399,
+      "overall_precision": 0.0827
+    },
+    "group_calibrated_threshold": {
+      "thr_regular": 0.593811,
+      "thr_high_freq": 0.892144,
+      "regular_accounts": {
+        "count": 292762,
+        "fpr": 0.059,
+        "recall": 0.7121,
+        "precision": 0.0587,
+        "false_freezes": 17176
+      },
+      "high_freq_accounts": {
+        "count": 63634,
+        "fpr": 0.0556,
+        "recall": 0.5768,
+        "precision": 0.103,
+        "false_freezes": 3500
+      },
+      "parity_ratio": 0.9424,
+      "overall_recall": 0.6692,
+      "overall_fpr": 0.0584,
+      "overall_precision": 0.0665
+    }
+  },
+  "dual_risk_summary": {
+    "flagged_red_accounts": 3023,
+    "flagged_yellow_accounts": 19126,
+    "victim_alert_threshold_p985": 0.8004,
+    "high_victim_outflow_alerts": 5346,
+    "dual_critical_accounts": 1724
+  },
+  "top_feature_importance": [
+    {
+      "feature": "elec_transfer_ratio",
+      "importance": 0.21383
+    },
+    {
+      "feature": "in_nbr_mean_out_deg_log",
+      "importance": 0.05595
+    },
+    {
+      "feature": "in_degree_per_day",
+      "importance": 0.01922
+    },
+    {
+      "feature": "in_sum_log_per_day",
+      "importance": 0.01852
+    },
+    {
+      "feature": "late_outflow_spike",
+      "importance": 0.00745
+    },
+    {
+      "feature": "card_ratio",
+      "importance": 0.0054
+    },
+    {
+      "feature": "km_min_dist",
+      "importance": 0.00524
+    },
+    {
+      "feature": "burst_1h_ratio",
+      "importance": 0.00445
+    },
+    {
+      "feature": "in_out_channel_mismatch",
+      "importance": 0.00404
+    },
+    {
+      "feature": "out_nbr_mean_in_deg_log",
+      "importance": 0.00358
+    },
+    {
+      "feature": "in_mean_log",
+      "importance": 0.00259
+    },
+    {
+      "feature": "out_max_log",
+      "importance": 0.00257
+    }
+  ]
+}
